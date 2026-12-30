@@ -57,7 +57,7 @@ function setProgress(p) {
   if (loadBar) loadBar.style.transform = `scaleX(${Math.max(0.02, Math.min(1, p))})`;
 }
 setProgress(0.02);
-new GLTFLoader().load('./m4s.glb', (gltf) => {
+new GLTFLoader().load('https://github.com/B15dev/bmw-drive/releases/download/v1-assets/m4s.glb', (gltf) => {
   const inner = gltf.scene;
   inner.rotation.y = Math.PI / 2;               // model faces +z, game forward is +x
   const box = new THREE.Box3().setFromObject(inner);
@@ -356,6 +356,9 @@ function updateCamera(dt, shotMode) {
   } else if (shotMode === 'side') {
     desired = new THREE.Vector3(S.x, 1.1, S.z + 8.4);
     look = new THREE.Vector3(S.x, 0.75, S.z);
+  } else if (shotMode === 'lowfront') {
+    desired = new THREE.Vector3(S.x + 4.6, 0.62, S.z + 4.2);
+    look = new THREE.Vector3(S.x + 0.4, 0.62, S.z + 0.2);
   } else {
     const dist = 7.4 + Math.min(2.4, S.speedKmh * 0.014);
     const height = 2.85 + Math.min(0.6, S.speedKmh * 0.005);
