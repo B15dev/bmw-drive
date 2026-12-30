@@ -141,6 +141,14 @@ export function buildWorld(renderer, scene) {
     const n = Math.max(0, Math.min(1, patchNoise(gx, gz)));
     if (n < 0.45) tmpCol.copy(dirtCol).lerp(dryGrass, n / 0.45);
     else tmpCol.copy(dryGrass).lerp(sandCol, (n - 0.45) / 0.55);
+    // no hard edge where the ground meets asphalt: fade to road tone near every road
+    let rd = Infinity;
+    for (const xr of MAP.xs) rd = Math.min(rd, Math.abs(gx - xr));
+    for (const zr of MAP.zs) rd = Math.min(rd, Math.abs(gz - zr));
+    if (rd < 30) {
+      const k = 1 - Math.min(1, Math.max(0, (rd - MAP.roadW / 2) / 20));
+      tmpCol.lerp(new THREE.Color(0.30, 0.30, 0.31), k * k * 0.85);
+    }
     gCol[i * 3] = tmpCol.r; gCol[i * 3 + 1] = tmpCol.g; gCol[i * 3 + 2] = tmpCol.b;
   }
   groundGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
