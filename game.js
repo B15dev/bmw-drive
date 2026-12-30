@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildCar } from './car.js?v=8';
-import { buildWorld, MAP } from './world.js?v=8';
+import { buildCar } from './car.js?v=9';
+import { buildWorld, MAP } from './world.js?v=9';
 
 /* ================= params ================= */
 const q = new URLSearchParams(location.search);
