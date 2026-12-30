@@ -33,8 +33,9 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const SHADOWS = q.get('shadows') !== '0';
+renderer.shadowMap.enabled = SHADOWS;
+renderer.shadowMap.type = THREE.PCFShadowMap;   // cheaper filter than PCFSoft, fine at phone size
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -43,6 +44,15 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 2000);
 
 const world = buildWorld(renderer, scene);
+
+// shadow map: a phone screen does not need a 2048 map
+const shadowRes = Math.min(window.innerWidth, window.innerHeight) < 760 ? 1024 : 2048;
+scene.traverse((o) => {
+  if (o.isDirectionalLight && o.shadow) {
+    o.shadow.mapSize.set(shadowRes, shadowRes);
+    if (o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; }
+  }
+});
 const car = buildCar({ color: PAINT });
 scene.add(car.group);
 
@@ -57,6 +67,44 @@ function setProgress(p) {
   if (loadBar) loadBar.style.transform = `scaleX(${Math.max(0.02, Math.min(1, p))})`;
 }
 setProgress(0.02);
+
+// phone-sized screens do not need 2K maps: rebuild the model's textures at a fraction of the size
+function downscaleTextures(root, factor) {
+  const seen = new Set();
+  root.traverse((n) => {
+    if (!n.isMesh || !n.material) return;
+    const mats = Array.isArray(n.material) ? n.material : [n.material];
+    for (const m of mats) {
+      for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) {
+        const t = m[key];
+        if (!t || !t.image || seen.has(t)) continue;
+        const img = t.image;
+        const iw = img.width || img.naturalWidth || 0;
+        const ih = img.height || img.naturalHeight || 0;
+        if (!iw || !ih) continue;
+        const w = Math.max(1, Math.round(iw * factor));
+        const h = Math.max(1, Math.round(ih * factor));
+        if (w >= iw) continue;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const nt = new THREE.CanvasTexture(c);
+        nt.colorSpace = t.colorSpace;
+        nt.flipY = t.flipY;
+        nt.wrapS = t.wrapS;
+        nt.wrapT = t.wrapT;
+        nt.repeat.copy(t.repeat);
+        nt.offset.copy(t.offset);
+        nt.anisotropy = t.anisotropy;
+        nt.needsUpdate = true;
+        m[key] = nt;
+        m.needsUpdate = true;
+        seen.add(t);
+      }
+    }
+  });
+}
 new GLTFLoader().load('./m4s.glb', (gltf) => {
   const inner = gltf.scene;
   inner.rotation.y = Math.PI / 2;               // model faces +z, game forward is +x
@@ -74,6 +122,17 @@ new GLTFLoader().load('./m4s.glb', (gltf) => {
       if (n.material) { n.material.envMapIntensity = 1.0; n.material.needsUpdate = true; }
     }
   });
+  const TEXQ = Math.min(1, Math.max(0.25, parseFloat(q.get('texq') || '0.5')));
+  if (TEXQ < 1) downscaleTextures(inner, TEXQ);
+  let triCount = 0;
+  inner.traverse((n) => {
+    if (n.isMesh && n.geometry) {
+      const gg = n.geometry;
+      triCount += (gg.index ? gg.index.count : gg.attributes.position.count) / 3;
+    }
+  });
+  modelState.tris = Math.round(triCount);
+  modelState.texq = TEXQ;
   modelHolder.add(inner);
   modelHolder.visible = true;
   car.body.visible = false;
@@ -367,6 +426,10 @@ function updateCamera(dt, shotMode) {
     desired = new THREE.Vector3(S.x - fx * dist, height, S.z - fz * dist);
     look = new THREE.Vector3(S.x + fx * 6.5, 1.15, S.z + fz * 6.5);
   }
+  // portrait phones have a much narrower horizontal field of view: pull the rig back
+  const asp = camera.aspect || 1;
+  const pull = asp < 0.9 ? Math.min(2.0, 0.9 / Math.max(0.4, asp)) : 1;
+  if (pull > 1) desired.sub(look).multiplyScalar(pull).add(look);
   if (!camInit) { camPos.copy(desired); camLook.copy(look); camInit = true; }
   const kp = shotMode ? 1 : 1 - Math.exp(-dt * 7.5);
   const kl = shotMode ? 1 : 1 - Math.exp(-dt * 11);
@@ -374,7 +437,7 @@ function updateCamera(dt, shotMode) {
   camLook.lerp(look, kl);
   camera.position.copy(camPos);
   camera.lookAt(camLook);
-  const fovTarget = 58 + Math.min(10, S.speedKmh * 0.09);
+  const fovTarget = (58 + Math.min(10, S.speedKmh * 0.09)) * (pull > 1 ? 1.08 : 1);
   camera.fov += (fovTarget - camera.fov) * (shotMode ? 1 : Math.min(1, dt * 3));
   camera.updateProjectionMatrix();
 }
@@ -542,7 +605,8 @@ window.__stats = () => ({
   pixelRatio,
   shadows: renderer.shadowMap.enabled,
   firstFrameMs: Math.round(firstFrameAt),
-  model: { loaded: modelState.loaded, ms: modelState.ms, err: modelState.error },
+  model: { loaded: modelState.loaded, ms: modelState.ms, err: modelState.error, tris: modelState.tris || 0, texq: modelState.texq || 1 },
+  shadowRes: renderer.shadowMap.enabled ? shadowRes : 0,
   speed: Math.round(S.speedKmh),
   gear: S.gear,
   mem: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
