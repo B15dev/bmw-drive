@@ -152,8 +152,11 @@ new GLTFLoader().load('./m4s.glb', (gltf) => {
 });
 
 /* ================= state ================= */
+const START_AT = (q.get('at') || '').split(',').map(Number);
 const S = {
-  x: 0, z: 330, yaw: 0, vx: 0, vy: 0, r: 0, steer: 0, steerCmd: 0,
+  x: START_AT.length === 2 && isFinite(START_AT[0]) ? START_AT[0] : 0,
+  z: START_AT.length === 2 && isFinite(START_AT[1]) ? START_AT[1] : 330,
+  yaw: parseFloat(q.get('yaw') || '0') || 0, vx: 0, vy: 0, r: 0, steer: 0, steerCmd: 0,
   gear: 1, rpm: P.idle, shift: 0, throttle: 0, brake: 0, hand: 0,
   ax: 0, ay: 0, revHold: 0, running: false, speedKmh: 0,
 };
