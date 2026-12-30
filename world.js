@@ -107,7 +107,7 @@ export function buildWorld(renderer, scene) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(envScene, 0.02).texture;
   scene.environmentIntensity = 0.72;
-  scene.fog = new THREE.Fog(0xb4c9da, 95, 640);
+  scene.fog = new THREE.Fog(0xb4c9da, 70, 520);
 
   /* lights */
   const hemi = new THREE.HemisphereLight(0xbdd4ec, 0x3b3a33, 0.40);
@@ -135,20 +135,18 @@ export function buildWorld(renderer, scene) {
   const dryGrass = new THREE.Color(0.62, 0.61, 0.45);
   const sandCol = new THREE.Color(0.73, 0.69, 0.56);
   const dirtCol = new THREE.Color(0.40, 0.40, 0.37);
+  const paveCol = new THREE.Color(0.76, 0.75, 0.72);
   const tmpCol = new THREE.Color();
   for (let i = 0; i < gPos.count; i++) {
     const gx = gPos.getX(i), gz = -gPos.getY(i);
     const n = Math.max(0, Math.min(1, patchNoise(gx, gz)));
     if (n < 0.45) tmpCol.copy(dirtCol).lerp(dryGrass, n / 0.45);
     else tmpCol.copy(dryGrass).lerp(sandCol, (n - 0.45) / 0.55);
-    // no hard edge where the ground meets asphalt: fade to road tone near every road
+    // grass and dirt for open ground; the streets get real pavement geometry below
     let rd = Infinity;
     for (const xr of MAP.xs) rd = Math.min(rd, Math.abs(gx - xr));
     for (const zr of MAP.zs) rd = Math.min(rd, Math.abs(gz - zr));
-    if (rd < 30) {
-      const k = 1 - Math.min(1, Math.max(0, (rd - MAP.roadW / 2) / 20));
-      tmpCol.lerp(new THREE.Color(0.30, 0.30, 0.31), k * k * 0.85);
-    }
+    if (rd < 70) tmpCol.lerp(paveCol, Math.max(0, (70 - rd) / 70) * 0.45);
     gCol[i * 3] = tmpCol.r; gCol[i * 3 + 1] = tmpCol.g; gCol[i * 3 + 2] = tmpCol.b;
   }
   groundGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
@@ -188,6 +186,30 @@ export function buildWorld(renderer, scene) {
   for (const z of MAP.zs) addRoad('x', z, MAP.half * 2);
   for (const x of MAP.xs) addRoad('z', x, MAP.half * 2);
 
+  /* pavement beside every road: a real surface, so the strip is not a field in the street */
+  const PAVE_W = 22;
+  const paveMat = new THREE.MeshStandardMaterial({ map: asphaltTex(), color: 0xa9a59c, roughness: 0.95 });
+  const paveGeos = [];
+  for (const z of MAP.zs) {
+    const g1 = new THREE.PlaneGeometry(MAP.half * 2, PAVE_W);
+    g1.rotateX(-Math.PI / 2);
+    g1.translate(0, 0.03, z + MAP.roadW / 2 + PAVE_W / 2);
+    const g2 = g1.clone();
+    g2.translate(0, 0, -(MAP.roadW + PAVE_W));
+    paveGeos.push(g1, g2);
+  }
+  for (const x of MAP.xs) {
+    const g1 = new THREE.PlaneGeometry(PAVE_W, MAP.half * 2);
+    g1.rotateX(-Math.PI / 2);
+    g1.translate(x + MAP.roadW / 2 + PAVE_W / 2, 0.03, 0);
+    const g2 = g1.clone();
+    g2.translate(-(MAP.roadW + PAVE_W), 0, 0);
+    paveGeos.push(g1, g2);
+  }
+  const pave = new THREE.Mesh(mergeGeometries(paveGeos), paveMat);
+  pave.receiveShadow = true;
+  group.add(pave);
+
   /* markings */
   const markMat = new THREE.MeshStandardMaterial({ color: 0xd8d8cf, roughness: 0.75, emissive: 0x1a1a18, emissiveIntensity: 0.2 });
   const dashGeo = new THREE.PlaneGeometry(3.2, 0.16);
@@ -210,15 +232,15 @@ export function buildWorld(renderer, scene) {
   group.add(dashMesh);
 
   /* curbs */
-  const curbGeo = new THREE.BoxGeometry(4, 0.14, 0.5);
-  const curbMat = new THREE.MeshStandardMaterial({ color: 0x9a9a92, roughness: 0.9 });
+  const curbGeo = new THREE.BoxGeometry(4, 0.26, 0.6);
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0xb6b3aa, roughness: 0.88 });
   const curbs = [];
   for (const z of MAP.zs) for (let x = -MAP.half + 2; x < MAP.half; x += 4) { curbs.push([x, z + MAP.roadW / 2 + 0.25, 0]); curbs.push([x, z - MAP.roadW / 2 - 0.25, 0]); }
   for (const x of MAP.xs) for (let z = -MAP.half + 2; z < MAP.half; z += 4) { curbs.push([x + MAP.roadW / 2 + 0.25, z, Math.PI / 2]); curbs.push([x - MAP.roadW / 2 - 0.25, z, Math.PI / 2]); }
   const curbMesh = new THREE.InstancedMesh(curbGeo, curbMat, curbs.length);
   curbs.forEach((c, i) => {
     q.setFromEuler(new THREE.Euler(0, c[2], 0));
-    m4.compose(new THREE.Vector3(c[0], 0.07, c[1]), q, new THREE.Vector3(1, 1, 1));
+    m4.compose(new THREE.Vector3(c[0], 0.13, c[1]), q, new THREE.Vector3(1, 1, 1));
     curbMesh.setMatrixAt(i, m4);
   });
   curbMesh.instanceMatrix.needsUpdate = true;
@@ -237,7 +259,7 @@ export function buildWorld(renderer, scene) {
   }
   const rnd = (a, b) => a + Math.random() * (b - a);
   // sidewalk slabs: cheap, and they give the blocks an edge instead of floating boxes
-  const walkMat = new THREE.MeshStandardMaterial({ map: asphaltTex(), color: 0x8a8578, roughness: 0.97 });
+  const walkMat = new THREE.MeshStandardMaterial({ map: asphaltTex(), color: 0x9b978e, roughness: 0.97 });
   for (const [x0, x1, z0, z1] of blocks) {
     const w = (x1 - x0) + 5, d = (z1 - z0) + 5;
     const walk = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), walkMat);
