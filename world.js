@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from './BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* ---------- procedural textures ---------- */
 function canvasTex(w, h, draw, repeat = [1, 1]) {
