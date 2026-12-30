@@ -542,6 +542,10 @@ function frame(now) {
   framesCounted++;
   if (dtRaw > 0) fpsAvg += ((1 / dtRaw) - fpsAvg) * 0.05;
 
+  if (perfEl && framesCounted % 12 === 0) {
+    perfEl.textContent = `${(1000 / Math.max(1, fpsAvg)).toFixed(1)} ms  ${Math.round(fpsAvg)} fps\n${renderer.info.render.calls} calls  ${renderer.info.render.triangles} tris\ndpr ${pixelRatio}  shadow ${renderer.shadowMap.enabled ? shadowRes : 'off'}`;
+  }
+
   // adaptive quality
   frames++;
   if (dtRaw > 0.024) slowFrames++; else slowFrames = Math.max(0, slowFrames - 1);
@@ -592,6 +596,15 @@ document.getElementById('resetBtn')?.addEventListener('click', (e) => {
   e.stopPropagation();
   S.x = 0; S.z = 330; S.yaw = 0; S.vx = 0; S.vy = 0; S.r = 0; S.gear = 1;
 });
+
+// hidden perf readout for his phone: ?perf=1
+let perfEl = null;
+if (q.get('perf') === '1') {
+  perfEl = document.createElement('div');
+  perfEl.id = 'perf';
+  perfEl.style.cssText = 'position:fixed;left:8px;top:8px;z-index:9999;font:12px/1.45 ui-monospace,SFMono-Regular,monospace;color:#7dff9b;background:rgba(0,0,0,.62);padding:4px 7px;border-radius:5px;pointer-events:none;white-space:pre';
+  document.body.appendChild(perfEl);
+}
 
 let fpsAvg = 60, framesCounted = 0;
 const t0 = performance.now();
