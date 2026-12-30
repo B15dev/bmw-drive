@@ -618,6 +618,13 @@ if (q.get('perf') === '1') {
 
 let fpsAvg = 60, framesCounted = 0;
 const t0 = performance.now();
+window.__audio = () => ({
+  state: audio.ctx ? audio.ctx.state : null,
+  muted: !!audio.muted,
+  gain: audio.ctx ? Math.round(audio.master.gain.value * 100) / 100 : null,
+  f: audio.ctx ? Math.round(audio.o1.frequency.value) : null,
+});
+
 window.__stats = () => ({
   fps: Math.round(fpsAvg * 10) / 10,
   speed: Math.round(S.speedKmh),
