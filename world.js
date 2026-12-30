@@ -37,6 +37,17 @@ function groundTex() {
   }, [60, 60]);
 }
 
+function concreteTex() {
+  return canvasTex(256, 256, (x, w, h) => {
+    x.fillStyle = '#8d8a83'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4200; i++) {
+      const v = 118 + Math.random() * 52;
+      x.fillStyle = `rgba(${v},${v - 2},${v - 6},${0.12 + Math.random() * 0.22})`;
+      x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3);
+    }
+  }, [8, 8]);
+}
+
 function facadeTex(tint) {
   return canvasTex(128, 128, (x, w, h) => {
     x.fillStyle = tint; x.fillRect(0, 0, w, h);
@@ -188,7 +199,7 @@ export function buildWorld(renderer, scene) {
 
   /* pavement beside every road: a real surface, so the strip is not a field in the street */
   const PAVE_W = 22;
-  const paveMat = new THREE.MeshStandardMaterial({ map: asphaltTex(), color: 0xa9a59c, roughness: 0.95 });
+  const paveMat = new THREE.MeshStandardMaterial({ map: concreteTex(), color: 0xd6d2c8, roughness: 0.95 });
   const paveGeos = [];
   for (const z of MAP.zs) {
     const g1 = new THREE.PlaneGeometry(MAP.half * 2, PAVE_W);
@@ -259,7 +270,7 @@ export function buildWorld(renderer, scene) {
   }
   const rnd = (a, b) => a + Math.random() * (b - a);
   // sidewalk slabs: cheap, and they give the blocks an edge instead of floating boxes
-  const walkMat = new THREE.MeshStandardMaterial({ map: asphaltTex(), color: 0x9b978e, roughness: 0.97 });
+  const walkMat = new THREE.MeshStandardMaterial({ map: concreteTex(), color: 0xbdb8ae, roughness: 0.97 });
   for (const [x0, x1, z0, z1] of blocks) {
     const w = (x1 - x0) + 5, d = (z1 - z0) + 5;
     const walk = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), walkMat);
