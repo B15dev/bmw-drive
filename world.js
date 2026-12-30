@@ -74,16 +74,16 @@ export function buildWorld(renderer, scene) {
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: {
-      top: { value: new THREE.Color(0x27507f) },
-      mid: { value: new THREE.Color(0xa8c2d8) },
-      bot: { value: new THREE.Color(0x8a8d84) },
+      top: { value: new THREE.Color(0x2f5c8c) },
+      mid: { value: new THREE.Color(0xc2d5e4) },
+      bot: { value: new THREE.Color(0xb7bcb4) },
       sunDir: { value: new THREE.Vector3(0.55, 0.62, 0.56).normalize() },
     },
     vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader: `varying vec3 vP; uniform vec3 top, mid, bot; uniform vec3 sunDir;
       void main(){
         float h = vP.y;
-        vec3 c = h > 0.0 ? mix(mid, top, pow(h, 0.55)) : mix(mid, bot, pow(-h, 0.45));
+        vec3 c = h > 0.0 ? mix(mid, top, pow(h, 0.80)) : mix(mid, bot, pow(-h, 0.45));
         float d = max(dot(normalize(vP), sunDir), 0.0);
         c += vec3(1.0, 0.93, 0.80) * pow(d, 220.0) * 1.6;
         c += vec3(1.0, 0.90, 0.74) * pow(d, 8.0) * 0.16;
@@ -106,13 +106,13 @@ export function buildWorld(renderer, scene) {
   envScene.add(envGround);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(envScene, 0.02).texture;
-  scene.environmentIntensity = 0.9;
-  scene.fog = new THREE.Fog(0x9fb2c4, 220, 780);
+  scene.environmentIntensity = 0.72;
+  scene.fog = new THREE.Fog(0xb4c9da, 95, 640);
 
   /* lights */
-  const hemi = new THREE.HemisphereLight(0xbdd4ec, 0x3b3a33, 0.65);
+  const hemi = new THREE.HemisphereLight(0xbdd4ec, 0x3b3a33, 0.40);
   group.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff0d6, 2.5);
+  const sun = new THREE.DirectionalLight(0xffeccb, 3.0);
   sun.position.set(120, 150, 90);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -132,9 +132,9 @@ export function buildWorld(renderer, scene) {
       + 0.07 * Math.sin(x * 0.031 + 0.9) * Math.cos(z * 0.027);
   const gPos = groundGeo.attributes.position;
   const gCol = new Float32Array(gPos.count * 3);
-  const dryGrass = new THREE.Color(0.70, 0.69, 0.42);
-  const sandCol = new THREE.Color(0.74, 0.69, 0.52);
-  const dirtCol = new THREE.Color(0.30, 0.31, 0.28);
+  const dryGrass = new THREE.Color(0.62, 0.61, 0.45);
+  const sandCol = new THREE.Color(0.73, 0.69, 0.56);
+  const dirtCol = new THREE.Color(0.40, 0.40, 0.37);
   const tmpCol = new THREE.Color();
   for (let i = 0; i < gPos.count; i++) {
     const gx = gPos.getX(i), gz = -gPos.getY(i);
