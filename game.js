@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from './GLTFLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildCar } from './car.js';
 import { buildWorld, MAP } from './world.js';
 
