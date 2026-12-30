@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from './GLTFLoader.js';
 import { buildCar } from './car.js';
 import { buildWorld, MAP } from './world.js';
 
@@ -44,6 +45,50 @@ const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerH
 const world = buildWorld(renderer, scene);
 const car = buildCar({ color: PAINT });
 scene.add(car.group);
+
+// progressive hero model: procedural car drives immediately, licensed M4 fades in when it arrives
+const modelHolder = new THREE.Group();
+car.group.add(modelHolder);
+const modelState = { loading: true, loaded: false, progress: 0, startedAt: performance.now(), ms: 0, error: null };
+const loadBar = document.getElementById('loadbar');
+const loadWrap = document.getElementById('loadwrap');
+function setProgress(p) {
+  modelState.progress = p;
+  if (loadBar) loadBar.style.transform = `scaleX(${Math.max(0.02, Math.min(1, p))})`;
+}
+setProgress(0.02);
+new GLTFLoader().load('./m4s.glb', (gltf) => {
+  const inner = gltf.scene;
+  inner.rotation.y = Math.PI / 2;               // model faces +z, game forward is +x
+  const box = new THREE.Box3().setFromObject(inner);
+  const size = box.getSize(new THREE.Vector3());
+  const s = 4.72 / size.x;
+  inner.scale.setScalar(s);
+  const box2 = new THREE.Box3().setFromObject(inner);
+  const c = box2.getCenter(new THREE.Vector3());
+  inner.position.set(-c.x, -box2.min.y, -c.z);
+  inner.traverse((n) => {
+    if (n.isMesh) {
+      n.castShadow = true;
+      n.receiveShadow = true;
+      if (n.material) { n.material.envMapIntensity = 1.0; n.material.needsUpdate = true; }
+    }
+  });
+  modelHolder.add(inner);
+  modelHolder.visible = true;
+  car.body.visible = false;
+  for (const w of car.wheels) w.pivot.visible = false;
+  modelState.loaded = true;
+  modelState.loading = false;
+  modelState.ms = Math.round(performance.now() - modelState.startedAt);
+  if (loadWrap) { loadWrap.classList.add('done'); setTimeout(() => loadWrap.remove(), 400); }
+}, (e) => {
+  if (e && e.total) setProgress(e.loaded / e.total);
+}, (err) => {
+  modelState.loading = false;
+  modelState.error = String((err && err.message) || err || 'load failed');
+  if (loadWrap) loadWrap.remove();
+});
 
 /* ================= state ================= */
 const S = {
@@ -289,6 +334,8 @@ function placeCar() {
   car.body.rotation.z = -pitch;
   car.body.rotation.x = roll;
   car.body.position.y = -Math.abs(roll) * 0.06;
+  modelHolder.rotation.copy(car.body.rotation);
+  modelHolder.position.y = car.body.position.y;
   for (const w of car.wheels) {
     w.pivot.rotation.y = w.front ? S.steer : 0;
     w.spinner.rotation.z -= (S.vx / P.R) * (1 / 60);
@@ -490,6 +537,9 @@ window.__stats = () => ({
   pixelRatio,
   shadows: renderer.shadowMap.enabled,
   firstFrameMs: Math.round(firstFrameAt),
+  model: { loaded: modelState.loaded, ms: modelState.ms, err: modelState.error },
+  speed: Math.round(S.speedKmh),
+  gear: S.gear,
   mem: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
 });
 let firstFrameAt = 0;
