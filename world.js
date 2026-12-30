@@ -123,9 +123,28 @@ export function buildWorld(renderer, scene) {
   group.add(sun);
   group.add(sun.target);
 
-  /* ground */
-  const groundMat = new THREE.MeshStandardMaterial({ map: groundTex(), roughness: 0.96, metalness: 0.0 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), groundMat);
+  /* ground: one plane, but with large-scale colour variation so it is not a single flat carpet */
+  const groundMat = new THREE.MeshStandardMaterial({ map: groundTex(), roughness: 0.96, metalness: 0.0, vertexColors: true });
+  const groundGeo = new THREE.PlaneGeometry(3000, 3000, 96, 96);
+  const patchNoise = (x, z) =>
+    0.5 + 0.26 * Math.sin(x * 0.0041) * Math.cos(z * 0.0036)
+      + 0.17 * Math.sin(x * 0.0115 + 1.7) * Math.sin(z * 0.0091 + 0.4)
+      + 0.07 * Math.sin(x * 0.031 + 0.9) * Math.cos(z * 0.027);
+  const gPos = groundGeo.attributes.position;
+  const gCol = new Float32Array(gPos.count * 3);
+  const dryGrass = new THREE.Color(0.80, 0.78, 0.58);
+  const sandCol = new THREE.Color(1.00, 0.95, 0.82);
+  const dirtCol = new THREE.Color(0.62, 0.60, 0.55);
+  const tmpCol = new THREE.Color();
+  for (let i = 0; i < gPos.count; i++) {
+    const gx = gPos.getX(i), gz = -gPos.getY(i);
+    const n = Math.max(0, Math.min(1, patchNoise(gx, gz)));
+    if (n < 0.45) tmpCol.copy(dirtCol).lerp(dryGrass, n / 0.45);
+    else tmpCol.copy(dryGrass).lerp(sandCol, (n - 0.45) / 0.55);
+    gCol[i * 3] = tmpCol.r; gCol[i * 3 + 1] = tmpCol.g; gCol[i * 3 + 2] = tmpCol.b;
+  }
+  groundGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
+  const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   group.add(ground);
@@ -218,6 +237,7 @@ export function buildWorld(renderer, scene) {
     walk.receiveShadow = true;
     group.add(walk);
   }
+  const LANDMARK_SPOTS = [[124, 250], [248, 250]];   // kept clear so the landmarks stand alone
   for (const [x0, x1, z0, z1] of blocks) {
     const n = 2 + Math.floor(Math.random() * 3);
     for (let k = 0; k < n; k++) {
@@ -225,6 +245,7 @@ export function buildWorld(renderer, scene) {
       const d = rnd(18, Math.min(46, z1 - z0 - 6));
       const cx = rnd(x0 + w / 2, x1 - w / 2);
       const cz = rnd(z0 + d / 2, z1 - d / 2);
+      if (LANDMARK_SPOTS.some(([lx, lz]) => Math.hypot(cx - lx, cz - lz) < 34)) continue;
       const h = rnd(10, 46);
       const baseTex = facades[Math.floor(Math.random() * facades.length)];
       const tex = baseTex.clone();
@@ -243,6 +264,61 @@ export function buildWorld(renderer, scene) {
       colliders.push({ x: cx, z: cz, hw: w / 2 + 0.4, hd: d / 2 + 0.4 });
     }
   }
+
+  /* landmarks: two buildings with a different footprint, so the skyline is not all boxes */
+  const bandTex = (base, glow) => canvasTex(64, 64, (x, w2, h2) => {
+    x.fillStyle = base; x.fillRect(0, 0, w2, h2);
+    x.fillStyle = glow;
+    for (let i = 0; i < 4; i++) x.fillRect(0, i * 16 + 10, w2, 5);
+  });
+  const towerTex = bandTex('#3f5464', '#8fa9bb');
+  towerTex.repeat.set(6, 22);
+  const towerMat = new THREE.MeshStandardMaterial({ map: towerTex, color: 0xdfe8ee, roughness: 0.24, metalness: 0.55 });
+  const crownMat = new THREE.MeshStandardMaterial({ color: 0xd8dee3, roughness: 0.35, metalness: 0.8, emissive: 0x243038, emissiveIntensity: 0.6 });
+  const mastMat = new THREE.MeshStandardMaterial({ color: 0x8b939a, roughness: 0.4, metalness: 0.9 });
+
+  function roundTower(cx, cz, radius, height) {
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(radius * 2.1, radius * 2.1, 0.22, 32), walkMat);
+    plaza.position.set(cx, 0.12, cz);
+    plaza.receiveShadow = true;
+    group.add(plaza);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, height, 28, 1), towerMat);
+    body.position.set(cx, height / 2, cz);
+    body.castShadow = true; body.receiveShadow = true;
+    group.add(body);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.5, radius * 0.88, 10, 28), crownMat);
+    crown.position.set(cx, height + 5, cz);
+    crown.castShadow = true;
+    group.add(crown);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.9, 26, 8), mastMat);
+    mast.position.set(cx, height + 23, cz);
+    group.add(mast);
+    colliders.push({ x: cx, z: cz, hw: radius + 0.6, hd: radius + 0.6 });
+  }
+
+  function steppedTower(cx, cz, r, h) {
+    const seg = 6;
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8e8577, roughness: 0.86, metalness: 0.05 });
+    const bands = [1.0, 0.78, 0.56];
+    let y = 0;
+    bands.forEach((k, i) => {
+      const hh = h * (i === 0 ? 0.55 : i === 1 ? 0.3 : 0.15);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r * k, r * (k + 0.06), hh, seg), stoneMat);
+      m.position.set(cx, y + hh / 2, cz);
+      m.rotation.y = Math.PI / 6;
+      m.castShadow = true; m.receiveShadow = true;
+      group.add(m);
+      y += hh;
+    });
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.3, r * 0.52, 7, seg), crownMat);
+    cap.position.set(cx, y + 3.5, cz);
+    cap.castShadow = true;
+    group.add(cap);
+    colliders.push({ x: cx, z: cz, hw: r + 0.6, hd: r + 0.6 });
+  }
+
+  roundTower(124, 250, 15, 118);
+  steppedTower(248, 250, 20, 72);
 
   /* palms */
   const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 7, 6);
