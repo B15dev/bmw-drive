@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildCar } from './car.js?v=17';
-import { buildWorld, MAP } from './world.js?v=17';
+import { buildCar } from './car.js?v=18';
+import { buildWorld, MAP } from './world.js?v=18';
 
 /* ================= params ================= */
 const q = new URLSearchParams(location.search);
@@ -458,15 +458,19 @@ const audio = {
       this.master.gain.value = 0.0;
       this.master.connect(ctx.destination);
       // engine: two saws through a lowpass
+      // engine: two detuned saws for the body, a square sub for the firing order, all through one lowpass
       this.o1 = ctx.createOscillator(); this.o1.type = 'sawtooth';
-      this.o2 = ctx.createOscillator(); this.o2.type = 'square';
-      this.g1 = ctx.createGain(); this.g1.gain.value = 0.32;
-      this.g2 = ctx.createGain(); this.g2.gain.value = 0.16;
-      this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 900; this.lp.Q.value = 1.2;
-      this.o1.connect(this.g1); this.o2.connect(this.g2);
-      this.g1.connect(this.lp); this.g2.connect(this.lp);
+      this.o2 = ctx.createOscillator(); this.o2.type = 'sawtooth'; this.o2.detune.value = 11;
+      this.o3 = ctx.createOscillator(); this.o3.type = 'square';
+      this.g1 = ctx.createGain(); this.g1.gain.value = 0.26;
+      this.g2 = ctx.createGain(); this.g2.gain.value = 0.20;
+      this.g3 = ctx.createGain(); this.g3.gain.value = 0.13;
+      this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 700; this.lp.Q.value = 2.2;
+      this.o1.connect(this.g1); this.o2.connect(this.g2); this.o3.connect(this.g3);
+      this.g1.connect(this.lp); this.g2.connect(this.lp); this.g3.connect(this.lp);
       this.lp.connect(this.master);
-      this.o1.start(); this.o2.start();
+      this.o1.start(); this.o2.start(); this.o3.start();
+      if (ctx.state === 'suspended') ctx.resume();
       // wind noise
       const len = ctx.sampleRate * 2;
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -477,27 +481,30 @@ const audio = {
       this.ng = ctx.createGain(); this.ng.gain.value = 0;
       this.noise.connect(this.nf); this.nf.connect(this.ng); this.ng.connect(this.master);
       this.noise.start();
-      this.master.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 1.2);
+      this.master.gain.linearRampToValueAtTime(0.42, ctx.currentTime + 1.2);
       this.muted = false;
     } catch (e) { this.ctx = null; }
   },
   update(rpm, throttle, speed) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
-    const f = Math.max(24, rpm / 60 * 3);
+    const f = Math.max(26, rpm / 60 * 3);
     this.o1.frequency.setTargetAtTime(f, t, 0.03);
-    this.o2.frequency.setTargetAtTime(f * 0.5, t, 0.03);
-    this.lp.frequency.setTargetAtTime(500 + rpm * 0.28 + throttle * 700, t, 0.05);
-    const load = 0.35 + throttle * 0.65;
-    this.g1.gain.setTargetAtTime(0.20 * load, t, 0.05);
-    this.g2.gain.setTargetAtTime(0.10 * load, t, 0.05);
+    this.o2.frequency.setTargetAtTime(f * 1.006, t, 0.03);
+    this.o3.frequency.setTargetAtTime(f * 0.5, t, 0.03);
+    this.lp.frequency.setTargetAtTime(420 + rpm * 0.34 + throttle * 900, t, 0.05);
+    const load = 0.30 + throttle * 0.70;
+    this.g1.gain.setTargetAtTime(0.17 * load, t, 0.05);
+    this.g2.gain.setTargetAtTime(0.13 * load, t, 0.05);
+    this.g3.gain.setTargetAtTime((0.07 + throttle * 0.10) * load, t, 0.05);
     this.ng.gain.setTargetAtTime(Math.min(0.12, speed * 0.0016), t, 0.1);
     this.nf.frequency.setTargetAtTime(500 + speed * 4, t, 0.1);
   },
   toggle() {
-    if (!this.ctx) { this.start(); return; }
+    if (!this.ctx) { this.start(); return false; }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
     this.muted = !this.muted;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : 0.5, this.ctx.currentTime, 0.08);
+    this.master.gain.setTargetAtTime(this.muted ? 0 : 0.42, this.ctx.currentTime, 0.08);
     return this.muted;
   },
 };
