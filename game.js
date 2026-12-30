@@ -57,7 +57,7 @@ function setProgress(p) {
   if (loadBar) loadBar.style.transform = `scaleX(${Math.max(0.02, Math.min(1, p))})`;
 }
 setProgress(0.02);
-new GLTFLoader().load('https://github.com/B15dev/bmw-drive/releases/download/v1-assets/m4s.glb', (gltf) => {
+new GLTFLoader().load('./m4s.glb', (gltf) => {
   const inner = gltf.scene;
   inner.rotation.y = Math.PI / 2;               // model faces +z, game forward is +x
   const box = new THREE.Box3().setFromObject(inner);
@@ -79,6 +79,8 @@ new GLTFLoader().load('https://github.com/B15dev/bmw-drive/releases/download/v1-
   car.body.visible = false;
   for (const w of car.wheels) w.pivot.visible = false;
   modelState.loaded = true;
+  const creditEl = document.getElementById('credit');
+  if (creditEl) creditEl.style.visibility = 'visible';
   modelState.loading = false;
   modelState.ms = Math.round(performance.now() - modelState.startedAt);
   if (loadWrap) { loadWrap.classList.add('done'); setTimeout(() => loadWrap.remove(), 400); }
