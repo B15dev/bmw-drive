@@ -132,9 +132,9 @@ export function buildWorld(renderer, scene) {
       + 0.07 * Math.sin(x * 0.031 + 0.9) * Math.cos(z * 0.027);
   const gPos = groundGeo.attributes.position;
   const gCol = new Float32Array(gPos.count * 3);
-  const dryGrass = new THREE.Color(0.80, 0.78, 0.58);
-  const sandCol = new THREE.Color(1.00, 0.95, 0.82);
-  const dirtCol = new THREE.Color(0.62, 0.60, 0.55);
+  const dryGrass = new THREE.Color(0.86, 0.84, 0.60);
+  const sandCol = new THREE.Color(1.00, 0.94, 0.76);
+  const dirtCol = new THREE.Color(0.46, 0.45, 0.42);
   const tmpCol = new THREE.Color();
   for (let i = 0; i < gPos.count; i++) {
     const gx = gPos.getX(i), gz = -gPos.getY(i);
