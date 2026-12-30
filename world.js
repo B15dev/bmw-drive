@@ -209,6 +209,15 @@ export function buildWorld(renderer, scene) {
     }
   }
   const rnd = (a, b) => a + Math.random() * (b - a);
+  // sidewalk slabs: cheap, and they give the blocks an edge instead of floating boxes
+  const walkMat = new THREE.MeshStandardMaterial({ color: 0x9d9a92, roughness: 0.95 });
+  for (const [x0, x1, z0, z1] of blocks) {
+    const w = (x1 - x0) + 14, d = (z1 - z0) + 14;
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, d), walkMat);
+    walk.position.set((x0 + x1) / 2, 0.09, (z0 + z1) / 2);
+    walk.receiveShadow = true;
+    group.add(walk);
+  }
   for (const [x0, x1, z0, z1] of blocks) {
     const n = 2 + Math.floor(Math.random() * 3);
     for (let k = 0; k < n; k++) {
@@ -221,7 +230,7 @@ export function buildWorld(renderer, scene) {
       const tex = baseTex.clone();
       tex.needsUpdate = true;
       tex.repeat.set(Math.max(1, Math.round(w / 7)), Math.max(1, Math.round(h / 7)));
-      const tint = new THREE.Color().setHSL(0.09 + Math.random() * 0.05, 0.06 + Math.random() * 0.10, 0.34 + Math.random() * 0.22);
+      const tint = new THREE.Color().setHSL(0.06 + Math.random() * 0.09, 0.05 + Math.random() * 0.12, 0.50 + Math.random() * 0.24);
       const mat = new THREE.MeshStandardMaterial({ map: tex, color: tint, roughness: 0.82, metalness: 0.0 });
       const body = new THREE.BoxGeometry(w, h, d);
       const cap = new THREE.BoxGeometry(w + 1.2, 1.0, d + 1.2);
