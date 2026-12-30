@@ -132,8 +132,8 @@ export function buildWorld(renderer, scene) {
       + 0.07 * Math.sin(x * 0.031 + 0.9) * Math.cos(z * 0.027);
   const gPos = groundGeo.attributes.position;
   const gCol = new Float32Array(gPos.count * 3);
-  const dryGrass = new THREE.Color(0.90, 0.88, 0.56);
-  const sandCol = new THREE.Color(1.00, 0.93, 0.68);
+  const dryGrass = new THREE.Color(0.70, 0.69, 0.42);
+  const sandCol = new THREE.Color(0.84, 0.78, 0.58);
   const dirtCol = new THREE.Color(0.30, 0.31, 0.28);
   const tmpCol = new THREE.Color();
   for (let i = 0; i < gPos.count; i++) {
@@ -229,7 +229,7 @@ export function buildWorld(renderer, scene) {
   }
   const rnd = (a, b) => a + Math.random() * (b - a);
   // sidewalk slabs: cheap, and they give the blocks an edge instead of floating boxes
-  const walkMat = new THREE.MeshStandardMaterial({ color: 0x86837b, roughness: 0.95 });
+  const walkMat = new THREE.MeshStandardMaterial({ color: 0x6f6c66, roughness: 0.95 });
   for (const [x0, x1, z0, z1] of blocks) {
     const w = (x1 - x0) + 5, d = (z1 - z0) + 5;
     const walk = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), walkMat);
