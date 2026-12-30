@@ -339,27 +339,54 @@ export function buildWorld(renderer, scene) {
 
   function steppedTower(cx, cz, r, h) {
     const seg = 6;
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8e8577, roughness: 0.86, metalness: 0.05 });
-    const bands = [1.0, 0.78, 0.56];
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x5a534a, roughness: 0.92, metalness: 0.08 });
+    const ribMat = new THREE.MeshStandardMaterial({ color: 0x6d655a, roughness: 0.8, metalness: 0.2 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xc9c3b4, roughness: 0.5, metalness: 0.3, emissive: 0x2a2620, emissiveIntensity: 0.5 });
+    // real setbacks: each tier steps in and stops, so the silhouette reads from the street
+    const tiers = [[1.00, 0.30], [0.74, 0.24], [0.52, 0.22], [0.34, 0.14], [0.20, 0.10]];
     let y = 0;
-    bands.forEach((k, i) => {
-      const hh = h * (i === 0 ? 0.55 : i === 1 ? 0.3 : 0.15);
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r * k, r * (k + 0.06), hh, seg), stoneMat);
+    const ribGeos = [];
+    tiers.forEach(([k, frac], i) => {
+      const hh = h * frac;
+      const rr = r * k;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr * 1.02, hh, seg), stoneMat);
       m.position.set(cx, y + hh / 2, cz);
       m.rotation.y = Math.PI / 6;
       m.castShadow = true; m.receiveShadow = true;
       group.add(m);
+      // a light band at each setback, so the tiers separate at distance
+      if (i > 0) {
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(rr * 1.06, rr * 1.06, 0.9, seg), bandMat);
+        band.position.set(cx, y + 0.45, cz);
+        band.rotation.y = Math.PI / 6;
+        group.add(band);
+      }
+      // vertical ribs catch the sun and give the face some structure
+      const ribs = 6;
+      for (let k2 = 0; k2 < ribs; k2++) {
+        const a = (k2 / ribs) * Math.PI * 2 + Math.PI / 6;
+        const rg = new THREE.BoxGeometry(0.7, hh * 0.94, 0.5);
+        rg.translate(cx + Math.cos(a) * rr * 0.98, y + hh / 2, cz + Math.sin(a) * rr * 0.98);
+        rg.rotateY(0);
+        ribGeos.push(rg);
+      }
       y += hh;
     });
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.3, r * 0.52, 7, seg), crownMat);
-    cap.position.set(cx, y + 3.5, cz);
+    const ribs = new THREE.Mesh(mergeGeometries(ribGeos), ribMat);
+    ribs.castShadow = true;
+    group.add(ribs);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.10, r * 0.20, 9, seg), bandMat);
+    cap.position.set(cx, y + 4.5, cz);
     cap.castShadow = true;
     group.add(cap);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 16, 6), mastMat);
+    mast.position.set(cx, y + 17, cz);
+    group.add(mast);
     colliders.push({ x: cx, z: cz, hw: r + 0.6, hd: r + 0.6 });
   }
 
   roundTower(124, 250, 15, 118);
-  steppedTower(248, 250, 20, 72);
+  steppedTower(248, 250, 22, 96);
 
   /* palms */
   const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 7, 6);
