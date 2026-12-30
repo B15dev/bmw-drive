@@ -482,6 +482,9 @@ let fpsAvg = 60, framesCounted = 0;
 const t0 = performance.now();
 window.__stats = () => ({
   fps: Math.round(fpsAvg * 10) / 10,
+  speed: Math.round(S.speedKmh),
+  gear: S.gear,
+  pos: [Math.round(S.x), Math.round(S.z)],
   calls: renderer.info.render.calls,
   tris: renderer.info.render.triangles,
   pixelRatio,
