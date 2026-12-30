@@ -388,28 +388,47 @@ export function buildWorld(renderer, scene) {
   roundTower(124, 250, 15, 118);
   steppedTower(248, 250, 22, 96);
 
-  /* palms */
-  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 7, 6);
-  trunkGeo.translate(0, 3.5, 0);
-  const frondGeo = [];
-  for (let i = 0; i < 7; i++) {
-    const f = new THREE.PlaneGeometry(3.6, 0.9, 3, 1);
-    f.translate(1.8, 0, 0);
-    f.rotateZ(-0.32 + Math.random() * 0.1);
-    f.rotateY((i / 7) * Math.PI * 2);
-    f.translate(0, 7, 0);
-    frondGeo.push(f);
+  /* palms: curved drooping fronds on a tapered, slightly leaning trunk */
+  function frondGeometry(len, wid, droop) {
+    const segs = 8;
+    const g = new THREE.PlaneGeometry(len, wid, segs, 1);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const u = (x + len / 2) / len;
+      pos.setX(i, x + len / 2);                                   // base at 0, tip at len
+      pos.setY(i, pos.getY(i) * (1 - 0.88 * u));                  // taper to a point
+      pos.setZ(i, -droop * len * u * u);                          // droop
+    }
+    g.computeVertexNormals();
+    return g;
   }
-  const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5a44, roughness: 0.95 });
-  const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x33552f, roughness: 0.9, side: THREE.DoubleSide });
+  const frondGeos = [];
+  const FRONDS = 9;
+  for (let i = 0; i < FRONDS; i++) {
+    const f = frondGeometry(3.4 + (i % 3) * 0.7, 0.95, 0.42 + (i % 2) * 0.12);
+    f.rotateX(-0.62 + (i % 3) * 0.16);                            // lift the base, then droop
+    f.rotateY((i / FRONDS) * Math.PI * 2);
+    f.translate(0, 6.6, 0);
+    frondGeos.push(f);
+  }
+  const trunkProfile = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    const r = 0.30 - 0.16 * t + 0.05 * Math.sin(t * Math.PI * 3);  // ringed taper
+    trunkProfile.push(new THREE.Vector2(r, t * 7.0));
+  }
+  const trunkGeo = new THREE.LatheGeometry(trunkProfile, 8);
+  const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x6a5b46, roughness: 0.95 });
+  const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x2f4f2b, roughness: 0.88, side: THREE.DoubleSide });
   const trunkMesh = new THREE.InstancedMesh(trunkGeo, palmTrunkMat, 64);
-  const leafMesh = new THREE.InstancedMesh(mergeGeometries(frondGeo), palmLeafMat, 64);
+  const leafMesh = new THREE.InstancedMesh(mergeGeometries(frondGeos), palmLeafMat, 64);
   let pi = 0;
   for (let x = -MAP.half + 10; x < MAP.half && pi < 64; x += 26) {
     for (const z of [MAP.coastZ - 26, MAP.coastZ - 46]) {
       if (pi >= 64) break;
       const s = 0.85 + Math.random() * 0.35;
-      q.setFromEuler(new THREE.Euler(0, Math.random() * Math.PI, 0));
+      q.setFromEuler(new THREE.Euler(0.04 + Math.random() * 0.07, Math.random() * Math.PI, 0.03 + Math.random() * 0.06));
       m4.compose(new THREE.Vector3(x + Math.random() * 6, 0, z + Math.random() * 6), q, new THREE.Vector3(s, s, s));
       trunkMesh.setMatrixAt(pi, m4);
       leafMesh.setMatrixAt(pi, m4);
