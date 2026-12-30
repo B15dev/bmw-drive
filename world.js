@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from './BufferGeometryUtils.js';
 
 /* ---------- procedural textures ---------- */
 function canvasTex(w, h, draw, repeat = [1, 1]) {
@@ -221,16 +221,16 @@ export function buildWorld(renderer, scene) {
       const tex = baseTex.clone();
       tex.needsUpdate = true;
       tex.repeat.set(Math.max(1, Math.round(w / 7)), Math.max(1, Math.round(h / 7)));
-      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0.0 });
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      const tint = new THREE.Color().setHSL(0.09 + Math.random() * 0.05, 0.06 + Math.random() * 0.10, 0.34 + Math.random() * 0.22);
+      const mat = new THREE.MeshStandardMaterial({ map: tex, color: tint, roughness: 0.82, metalness: 0.0 });
+      const body = new THREE.BoxGeometry(w, h, d);
+      const cap = new THREE.BoxGeometry(w + 1.2, 1.0, d + 1.2);
+      cap.translate(0, h / 2 + 0.5, 0);
+      const merged = mergeGeometries([body, cap]);
+      const b = new THREE.Mesh(merged, mat);
       b.position.set(cx, h / 2, cz);
       b.castShadow = true; b.receiveShadow = true;
       group.add(b);
-      // roof cap
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 1.0, d + 1.2), new THREE.MeshStandardMaterial({ color: 0x3a3a38, roughness: 0.9 }));
-      roof.position.set(cx, h + 0.4, cz);
-      roof.castShadow = true;
-      group.add(roof);
       colliders.push({ x: cx, z: cz, hw: w / 2 + 0.4, hd: d / 2 + 0.4 });
     }
   }
